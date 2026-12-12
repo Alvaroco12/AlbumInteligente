@@ -111,3 +111,7 @@ footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid #b8c2b5; col
   .controles { align-items: stretch; flex-direction: column; }
   section { margin-top: 28px; }
 }
+
+#panel-camara { margin-top: 16px; }
+#video-camara { display: block; width: 100%; max-width: 480px; border-radius: 6px; margin-bottom: 16px; background: #e8ece5; }
+#mensaje-camara:empty { display: none; }

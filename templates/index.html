@@ -6,6 +6,7 @@
   <title>Álbum Inteligente</title>
   <link rel="stylesheet" href="{{ url_for('static', path='/estilos.css') }}">
   <script src="{{ url_for('static', path='/app.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/camara.js') }}" defer></script>
 </head>
 <body>
   <main>
@@ -37,9 +38,21 @@
       <h2 id="titulo-buscar">Buscar fotos</h2>
       <div class="usuario-busqueda">
         <label for="usuario-activo">Usuario activo</label>
-        <select id="usuario-activo" aria-describedby="ayuda-usuario">
-          <option value="">Sin seleccionar</option>
-        </select>
+        <div class="controles">
+          <select id="usuario-activo" aria-describedby="ayuda-usuario">
+            <option value="">Sin seleccionar</option>
+          </select>
+          <button type="button" id="abrir-camara" class="secundario" aria-controls="panel-camara" aria-expanded="false">Identificarme con cámara</button>
+        </div>
+        <div id="panel-camara" hidden>
+          <p>Colócate solo delante de la cámara. La captura no se guarda en el álbum. Esta identificación no es autenticación segura.</p>
+          <video id="video-camara" autoplay muted playsinline aria-label="Vista previa de la cámara"></video>
+          <div class="controles">
+            <button type="button" id="capturar-camara" disabled>Capturar e identificar</button>
+            <button type="button" id="cancelar-camara" class="secundario">Cancelar y usar selección manual</button>
+          </div>
+        </div>
+        <p id="mensaje-camara" role="status"></p>
         <p id="ayuda-usuario">Selecciona quién eres para buscar «yo». Esta selección se conserva en esta pestaña.</p>
       </div>
       <form id="formulario-busqueda">
@@ -73,7 +86,7 @@
     </section>
 
     <footer>
-      <p>Disponible: importación, galería, revisión de personas y búsqueda escrita. Pendiente: cámara y voz.</p>
+      <p>Disponible: importación, galería, revisión de personas y búsqueda escrita. Cámara: captura e identificación disponibles, selección automática pendiente. Voz pendiente.</p>
     </footer>
     <noscript><p>Activa JavaScript para importar fotos y consultar la galería.</p></noscript>
   </main>
