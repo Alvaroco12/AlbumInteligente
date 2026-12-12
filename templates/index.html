@@ -9,13 +9,49 @@
 </head>
 <body>
   <main>
-    <h1>Álbum Inteligente</h1>
-    <p>Un álbum local para organizar fotos y encontrarlas por las personas que aparecen.</p>
-    <section aria-labelledby="estado">
-      <h2 id="estado">Estructura inicial</h2>
-      <p>La aplicación ya arranca. Las funciones del álbum todavía no están disponibles.</p>
-      <p>Pendiente: importación, análisis facial, agrupación revisable y búsqueda. Cámara y voz se añadirán en sus respectivas partes.</p>
+    <header>
+      <h1>Álbum Inteligente</h1>
+      <p>Un álbum compartido para encontrar fotos por las personas que aparecen.</p>
+    </header>
+
+    <section aria-labelledby="titulo-importar">
+      <h2 id="titulo-importar">Añadir fotos</h2>
+      <p id="ayuda-archivos">Selecciona fotos JPEG, PNG o WebP de hasta 20 MB cada una. Se copiarán al álbum y sus caras se analizarán automáticamente en este ordenador.</p>
+      <form id="formulario-importar">
+        <label for="archivos">Fotos que quieres importar</label>
+        <div class="controles">
+          <input id="archivos" name="archivos" type="file" accept="image/jpeg,image/png,image/webp" multiple required aria-describedby="ayuda-archivos">
+          <button type="submit" id="boton-importar">Importar fotos</button>
+        </div>
+      </form>
+      <p id="mensaje" role="status" aria-live="polite"></p>
+      <ul id="errores" aria-label="Errores de importación"></ul>
     </section>
+
+    <section aria-labelledby="titulo-album">
+      <div class="cabecera-album">
+        <h2 id="titulo-album">Todas las fotos</h2>
+        <p id="resumen" role="status" aria-live="polite">Cargando álbum…</p>
+      </div>
+      <p id="vacio" hidden>Tu álbum está vacío. Añade tus primeras fotos para empezar.</p>
+      <div id="galeria" class="galeria"></div>
+    </section>
+
+    <footer>
+      <p>Disponible: importación, galería y detección de caras. Pendiente: agrupación revisable, nombres, búsqueda, cámara y voz.</p>
+    </footer>
+    <noscript><p>Activa JavaScript para importar fotos y consultar la galería.</p></noscript>
   </main>
+
+  <template id="plantilla-foto">
+    <article class="foto">
+      <a target="_blank" rel="noopener" class="enlace-foto"></a>
+      <h3></h3>
+      <p class="estado"></p>
+      <p class="error" hidden></p>
+      <button type="button" class="reintentar" hidden>Reintentar análisis</button>
+      <button type="button" class="eliminar">Eliminar</button>
+    </article>
+  </template>
 </body>
 </html>
