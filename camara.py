@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image
 
 from reconocimiento import extraer_caras, reconocer_persona
-
+# curl -X POST http://127.0.0.1:8000/api/camara/identificar \-F "archivo=@/Users/alvarocosta/Documents/Universidad/3º/IA/Proyecto IA/Imagenes/Nico.jpg"
 
 def identificar_captura(archivo, conectar_db, cola_analisis):
     with Image.open(archivo.file) as imagen:
