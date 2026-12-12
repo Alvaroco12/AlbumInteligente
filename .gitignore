@@ -1,0 +1,11 @@
+# Datos privados y modelos locales
+/data/
+
+# Entorno y archivos generados de Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Archivos locales del sistema
+.DS_Store
+.env
