@@ -98,6 +98,7 @@ async function cargarFotos() {
       }
       galeria.appendChild(tarjeta);
     }
+    if (ultimaBusqueda) ejecutarBusqueda(ultimaBusqueda, false);
   } catch (error) {
     mensaje.textContent = `${error.message} Comprueba que la aplicación sigue abierta.`;
   } finally {
@@ -199,6 +200,7 @@ async function cargarRevision() {
     if (!respuestaGrupos.ok || !respuestaPersonas.ok) throw new Error("No se pudieron cargar las personas.");
     const grupos = await respuestaGrupos.json();
     const personas = await respuestaPersonas.json();
+    actualizarUsuarios(personas);
     const resultado = JSON.stringify([grupos, personas]);
     if (resultado === ultimaRevision) return;
 
@@ -330,3 +332,168 @@ async function cargarRevision() {
 }
 
 cargarRevision();
+
+const usuarioSelector = document.getElementById("usuario-activo");
+const consultaTexto = document.getElementById("consulta");
+const botonBuscar = document.getElementById("boton-buscar");
+const mensajeBusqueda = document.getElementById("mensaje-busqueda");
+const resultadosBusqueda = document.getElementById("resultados-busqueda");
+let usuarioActivo = sessionStorage.getItem("usuario-activo") || "";
+let personasDisponibles = [];
+let opcionesUsuarios = "";
+let ultimaBusqueda = null;
+let numeroBusqueda = 0;
+
+function normalizarTexto(texto) {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[¿?¡!.,]/g, "").trim().replace(/\s+/g, " ");
+}
+
+function actualizarUsuarios(personas) {
+  personasDisponibles = personas;
+  const disponibles = personas.filter(persona => persona.numero_caras > 0);
+  const opciones = JSON.stringify(disponibles.map(persona => [persona.id, persona.nombre]));
+  if (opciones === opcionesUsuarios) return;
+  usuarioSelector.replaceChildren();
+  const vacia = document.createElement("option");
+  vacia.value = "";
+  vacia.textContent = "Sin seleccionar";
+  usuarioSelector.appendChild(vacia);
+  for (const persona of disponibles) {
+    const opcion = document.createElement("option");
+    opcion.value = persona.id;
+    opcion.textContent = persona.nombre;
+    usuarioSelector.appendChild(opcion);
+  }
+  if (usuarioActivo && !disponibles.some(persona => persona.id === usuarioActivo)) establecerUsuarioActivo("");
+  usuarioSelector.value = usuarioActivo;
+  opcionesUsuarios = opciones;
+}
+
+function establecerUsuarioActivo(personaId) {
+  if (personaId && !personasDisponibles.some(persona => persona.id === personaId && persona.numero_caras > 0)) {
+    mensajeBusqueda.textContent = "No se encuentra esa persona en el álbum.";
+    return false;
+  }
+  usuarioActivo = personaId || "";
+  usuarioSelector.value = usuarioActivo;
+  if (usuarioActivo) sessionStorage.setItem("usuario-activo", usuarioActivo);
+  else sessionStorage.removeItem("usuario-activo");
+  if (ultimaBusqueda) buscarTexto();
+  return true;
+}
+
+function resolverPersona(nombre) {
+  const texto = normalizarTexto(nombre);
+  if (["yo", "mi", "mis fotos", "fotos mias"].includes(texto)) {
+    const activa = personasDisponibles.find(persona => persona.id === usuarioActivo);
+    if (!activa) throw new Error("Selecciona primero el usuario activo para buscar «yo».");
+    return activa;
+  }
+  let candidatas = personasDisponibles.filter(persona => normalizarTexto(persona.nombre) === texto);
+  if (candidatas.length > 1) {
+    const conCaras = candidatas.filter(persona => persona.numero_caras > 0);
+    if (conCaras.length === 1) candidatas = conCaras;
+  }
+  if (candidatas.length === 0) throw new Error(`No hay una persona registrada con el nombre «${nombre}».`);
+  if (candidatas.length > 1) throw new Error("Hay varias personas con ese nombre. Diferencia sus nombres antes de buscar.");
+  return candidatas[0];
+}
+
+function interpretarBusqueda(texto) {
+  let frase = normalizarTexto(texto);
+  for (const inicio of ["muestrame fotos de ", "muestra fotos de ", "busca fotos de ", "ver fotos de ", "fotos de "]) {
+    if (frase.startsWith(inicio)) {
+      frase = frase.slice(inicio.length);
+      break;
+    }
+  }
+  const solo = frase.startsWith("solo ");
+  if (solo) frase = frase.slice(5);
+  const partes = frase.split(" con ");
+  if (!frase || partes.length > 2) throw new Error("Escribe un nombre, «yo», «yo con otra persona» o «solo yo».");
+  const principal = resolverPersona(partes[0]);
+  const segunda = partes.length === 2 ? resolverPersona(partes[1]) : null;
+  let descripcion = `de ${principal.nombre}`;
+  if (segunda) descripcion += ` con ${segunda.nombre}`;
+  if (solo) descripcion = `solo de ${principal.nombre}, sin otras caras detectadas`;
+  return {
+    datos: {persona_id: principal.id, con_persona_id: segunda ? segunda.id : null, solo},
+    descripcion
+  };
+}
+
+async function ejecutarBusqueda(consulta, mostrarCarga = true) {
+  const numero = ++numeroBusqueda;
+  botonBuscar.disabled = true;
+  if (mostrarCarga) {
+    mensajeBusqueda.textContent = "Buscando fotos…";
+    resultadosBusqueda.replaceChildren();
+  }
+  try {
+    const respuesta = await fetch("/api/buscar", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(consulta.datos)
+    });
+    const resultado = await respuesta.json();
+    if (numero !== numeroBusqueda) return;
+    if (!respuesta.ok) throw new Error(resultado.detail || "No se pudo realizar la búsqueda.");
+    resultadosBusqueda.replaceChildren();
+    for (const foto of resultado.fotos) {
+      const tarjeta = document.getElementById("plantilla-foto-persona").content.cloneNode(true);
+      const enlace = tarjeta.querySelector("a");
+      enlace.href = `/api/fotos/${foto.id}/imagen`;
+      enlace.setAttribute("aria-label", `Abrir ${foto.nombre_original} en otra pestaña`);
+      const imagen = document.createElement("img");
+      imagen.src = `/api/fotos/${foto.id}/miniatura`;
+      imagen.alt = foto.nombre_original;
+      imagen.loading = "lazy";
+      enlace.appendChild(imagen);
+      tarjeta.querySelector("figcaption").textContent = foto.nombre_original;
+      resultadosBusqueda.appendChild(tarjeta);
+    }
+    mensajeBusqueda.textContent = resultado.total === 0
+      ? `No hay fotos ${consulta.descripcion}.`
+      : `${resultado.total} ${resultado.total === 1 ? "foto" : "fotos"} ${consulta.descripcion}.`;
+    ultimaBusqueda = consulta;
+  } catch (error) {
+    if (numero !== numeroBusqueda) return;
+    resultadosBusqueda.replaceChildren();
+    mensajeBusqueda.textContent = error instanceof TypeError
+      ? "No se pudo conectar con la aplicación. Comprueba que sigue abierta."
+      : error.message;
+    ultimaBusqueda = null;
+  } finally {
+    if (numero === numeroBusqueda) botonBuscar.disabled = false;
+  }
+}
+
+function buscarTexto() {
+  try {
+    const consulta = interpretarBusqueda(consultaTexto.value);
+    ultimaBusqueda = consulta;
+    ejecutarBusqueda(consulta);
+  } catch (error) {
+    numeroBusqueda++;
+    ultimaBusqueda = null;
+    botonBuscar.disabled = false;
+    resultadosBusqueda.replaceChildren();
+    mensajeBusqueda.textContent = error.message;
+  }
+}
+
+usuarioSelector.addEventListener("change", () => establecerUsuarioActivo(usuarioSelector.value));
+document.getElementById("formulario-busqueda").addEventListener("submit", evento => {
+  evento.preventDefault();
+  buscarTexto();
+});
+document.getElementById("limpiar-busqueda").addEventListener("click", () => {
+  numeroBusqueda++;
+  ultimaBusqueda = null;
+  botonBuscar.disabled = false;
+  consultaTexto.value = "";
+  resultadosBusqueda.replaceChildren();
+  mensajeBusqueda.textContent = "";
+  consultaTexto.focus();
+});

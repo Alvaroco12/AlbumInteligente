@@ -13,6 +13,7 @@
       <h1>Álbum Inteligente</h1>
       <p>Un álbum compartido para encontrar fotos por las personas que aparecen.</p>
       <nav class="atajos" aria-label="Secciones del álbum">
+        <a href="#titulo-buscar">Buscar fotos</a>
         <a href="#titulo-album">Ver álbum</a>
         <a href="#titulo-caras">Personas</a>
       </nav>
@@ -30,6 +31,28 @@
       </form>
       <p id="mensaje" role="status" aria-live="polite"></p>
       <ul id="errores" aria-label="Errores de importación"></ul>
+    </section>
+
+    <section aria-labelledby="titulo-buscar">
+      <h2 id="titulo-buscar">Buscar fotos</h2>
+      <div class="usuario-busqueda">
+        <label for="usuario-activo">Usuario activo</label>
+        <select id="usuario-activo" aria-describedby="ayuda-usuario">
+          <option value="">Sin seleccionar</option>
+        </select>
+        <p id="ayuda-usuario">Selecciona quién eres para buscar «yo». Esta selección se conserva en esta pestaña.</p>
+      </div>
+      <form id="formulario-busqueda">
+        <label for="consulta">Qué fotos quieres ver</label>
+        <div class="controles">
+          <input id="consulta" type="text" autocomplete="off" required placeholder="Por ejemplo: yo con Nicolás" aria-describedby="ayuda-busqueda">
+          <button type="submit" id="boton-buscar">Buscar</button>
+          <button type="button" id="limpiar-busqueda" class="secundario">Limpiar búsqueda</button>
+        </div>
+        <p id="ayuda-busqueda">Puedes escribir un nombre, «yo», «yo con Nicolás» o «solo yo». «Solo» excluye fotos con cualquier otra cara detectada, aunque no tenga nombre.</p>
+      </form>
+      <p id="mensaje-busqueda" role="status" aria-live="polite"></p>
+      <div id="resultados-busqueda" class="galeria"></div>
     </section>
 
     <section aria-labelledby="titulo-album">
@@ -50,7 +73,7 @@
     </section>
 
     <footer>
-      <p>Disponible: importación, galería, detección de caras y revisión de personas. Pendiente: búsqueda, cámara y voz.</p>
+      <p>Disponible: importación, galería, revisión de personas y búsqueda escrita. Pendiente: cámara y voz.</p>
     </footer>
     <noscript><p>Activa JavaScript para importar fotos y consultar la galería.</p></noscript>
   </main>

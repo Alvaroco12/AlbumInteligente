@@ -169,6 +169,45 @@ def listar_fotos():
     return resultado
 
 
+def buscar_fotos(persona_id, con_persona_id=None, solo=False):
+    if not isinstance(persona_id, str) or not persona_id.strip():
+        raise HTTPException(400, "Selecciona una persona para buscar.")
+    if con_persona_id is not None and (not isinstance(con_persona_id, str) or not con_persona_id.strip()):
+        raise HTTPException(400, "La segunda persona no es válida.")
+    if not isinstance(solo, bool):
+        raise HTTPException(400, "El campo solo debe ser verdadero o falso.")
+    if solo and con_persona_id is not None:
+        raise HTTPException(400, "No se puede buscar solo una persona y acompañada a la vez.")
+    if persona_id == con_persona_id:
+        raise HTTPException(400, "Elige dos personas distintas.")
+
+    with closing(conectar_db()) as conexion:
+        for identidad in (persona_id, con_persona_id):
+            if identidad is not None:
+                persona = conexion.execute("SELECT id FROM personas WHERE id=?", (identidad,)).fetchone()
+                if persona is None:
+                    raise HTTPException(404, "No se encuentra una de las personas.")
+        consulta = """
+            SELECT fotos.id FROM fotos WHERE estado_analisis='completado'
+            AND EXISTS (SELECT 1 FROM caras WHERE foto_id=fotos.id AND persona_id=?)
+        """
+        parametros = [persona_id]
+        if con_persona_id is not None:
+            consulta += " AND EXISTS (SELECT 1 FROM caras WHERE foto_id=fotos.id AND persona_id=?)"
+            parametros.append(con_persona_id)
+        if solo:
+            consulta += " AND (SELECT COUNT(*) FROM caras WHERE foto_id=fotos.id)=1"
+        filas = conexion.execute(consulta, parametros).fetchall()
+    identificadores = {fila["id"] for fila in filas}
+    fotos = [foto for foto in listar_fotos() if foto["id"] in identificadores]
+    return {"fotos": fotos, "total": len(fotos)}
+
+
+@app.post("/api/buscar")
+def buscar(datos: dict = Body(...)):
+    return buscar_fotos(datos.get("persona_id"), datos.get("con_persona_id"), datos.get("solo", False))
+
+
 @app.post("/api/importar")
 def importar_fotos(archivos: list[UploadFile] = File(...)):
     resultado = {"importadas": 0, "duplicadas": 0, "errores": []}
@@ -278,7 +317,11 @@ def reintentar_analisis(foto_id: str):
 @app.get("/api/personas")
 def listar_personas():
     with closing(conectar_db()) as conexion:
-        personas = conexion.execute("SELECT id, nombre FROM personas ORDER BY nombre").fetchall()
+        personas = conexion.execute("""
+            SELECT personas.id, personas.nombre, COUNT(caras.id) AS numero_caras
+            FROM personas LEFT JOIN caras ON caras.persona_id=personas.id
+            GROUP BY personas.id ORDER BY personas.nombre
+        """).fetchall()
     return [dict(persona) for persona in personas]
 
 

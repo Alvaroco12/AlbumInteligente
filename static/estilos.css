@@ -82,9 +82,17 @@ footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid #b8c2b5; col
 .nombre-foto { display: block; font-size: .85rem; margin-top: 8px; overflow-wrap: anywhere; }
 .personas-foto, .origen-asignacion { font-size: .85rem; color: #4b584b; }
 .origen-asignacion { margin: 4px 0; }
+.usuario-busqueda { margin: 20px 0 24px; }
+#usuario-activo, #consulta { min-height: 44px; padding: 10px 12px; border: 1px solid #6b796b; border-radius: 6px; background: #fff; color: #242824; font: inherit; max-width: 100%; }
+#consulta { flex: 1; min-width: 0; }
+#usuario-activo { width: min(100%, 360px); }
+#ayuda-usuario, #ayuda-busqueda { color: #4b584b; font-size: .9rem; }
+#mensaje-busqueda { min-height: 26px; }
+.secundario { color: #36563d; background: transparent; }
 .cara a { color: #36563d; font-size: .9rem; display: inline-block; padding: 8px 0; text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) {
   button:hover:not(:disabled) { background: #294630; }
+  .secundario:hover:not(:disabled) { background: #e8ece5; }
   .quitar-nombre:hover:not(:disabled) { background: #f5dedb; }
   .portada-persona:hover { background: #e8ece5; }
   .eliminar:hover:not(:disabled) { background: #f5dedb; }
