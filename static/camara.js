@@ -73,15 +73,18 @@ capturarCamara.addEventListener("click", async () => {
     const respuesta = await fetch("/api/camara/identificar", {method: "POST", body: datos});
     if (!respuesta.ok) throw new Error("No se pudo identificar la captura. Vuelve a intentarlo o selecciona el usuario manualmente.");
     const resultado = await respuesta.json();
+    if (resultado.estado === "reconocida" && !establecerUsuarioActivo(resultado.persona_id)) {
+      throw new Error("Esa persona ya no está disponible en el álbum.");
+    }
     const mensajes = {
-      reconocida: resultado.nombre,
+      reconocida: "",
       sin_cara: "No se detectó una cara. Vuelve a intentarlo con buena luz.",
       varias_caras: "Aparecen varias caras. Debe haber una sola persona delante de la cámara.",
       sin_referencias: "No hay referencias confirmadas compatibles. Identifica primero a las personas del álbum.",
       sin_coincidencia: "No se encontró una coincidencia. Puedes reintentar o seleccionar el usuario manualmente.",
       ambigua: "La coincidencia no es clara. Puedes reintentar o seleccionar el usuario manualmente."
     };
-    mensajeCamara.textContent = mensajes[resultado.estado] || "No se pudo identificar a la persona.";
+    mensajeCamara.textContent = mensajes[resultado.estado] ?? "No se pudo identificar a la persona.";
   } catch (error) {
     detenerCamara();
     mensajeCamara.textContent = error.message;
