@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+import camara
 from reconocimiento import agrupar_caras, analizar_foto, reconocer_persona
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -101,6 +102,11 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 @app.get("/", response_class=HTMLResponse)
 def inicio(request: Request):
     return templates.TemplateResponse(request=request, name="index.html")
+
+
+@app.post("/api/camara/identificar")
+def identificar_captura(archivo: UploadFile = File(...)):
+    return camara.identificar_captura(archivo, conectar_db, cola_analisis)
 
 
 def procesar_foto(foto_id):
