@@ -11,6 +11,32 @@
 <body>
   <main>
     <header>
+      <details id="menu-usuario">
+        <summary id="circulo-usuario" aria-label="Usuario activo: abrir opciones de identificación" title="Usuario activo">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="8" r="3.5"></circle>
+            <path d="M5 21v-2a7 7 0 0 1 14 0v2"></path>
+          </svg>
+        </summary>
+      <div class="panel-usuario">
+        <label for="usuario-activo">Usuario activo</label>
+        <div class="controles">
+          <select id="usuario-activo">
+            <option value="">Sin seleccionar</option>
+          </select>
+          <button type="button" id="abrir-camara" class="secundario" aria-controls="panel-camara" aria-expanded="false">Identificarme con cámara</button>
+        </div>
+        <div id="panel-camara" hidden>
+          <p>Colócate solo delante de la cámara. La captura no se guarda en el álbum. Esta identificación no es autenticación segura.</p>
+          <video id="video-camara" autoplay muted playsinline aria-label="Vista previa de la cámara"></video>
+          <div class="controles">
+            <button type="button" id="capturar-camara" disabled>Capturar e identificar</button>
+            <button type="button" id="cancelar-camara" class="secundario">Cancelar y usar selección manual</button>
+          </div>
+        </div>
+        <p id="mensaje-camara" role="status"></p>
+      </div>
+      </details>
       <h1>Álbum Inteligente</h1>
       <p>Un álbum compartido para encontrar fotos por las personas que aparecen.</p>
       <nav class="atajos" aria-label="Secciones del álbum">
@@ -36,25 +62,6 @@
 
     <section aria-labelledby="titulo-buscar">
       <h2 id="titulo-buscar">Buscar fotos</h2>
-      <div class="usuario-busqueda">
-        <label for="usuario-activo">Usuario activo</label>
-        <div class="controles">
-          <select id="usuario-activo" aria-describedby="ayuda-usuario">
-            <option value="">Sin seleccionar</option>
-          </select>
-          <button type="button" id="abrir-camara" class="secundario" aria-controls="panel-camara" aria-expanded="false">Identificarme con cámara</button>
-        </div>
-        <div id="panel-camara" hidden>
-          <p>Colócate solo delante de la cámara. La captura no se guarda en el álbum. Esta identificación no es autenticación segura.</p>
-          <video id="video-camara" autoplay muted playsinline aria-label="Vista previa de la cámara"></video>
-          <div class="controles">
-            <button type="button" id="capturar-camara" disabled>Capturar e identificar</button>
-            <button type="button" id="cancelar-camara" class="secundario">Cancelar y usar selección manual</button>
-          </div>
-        </div>
-        <p id="mensaje-camara" role="status"></p>
-        <p id="ayuda-usuario">Selecciona quién eres para buscar «yo». Esta selección se conserva en esta pestaña.</p>
-      </div>
       <form id="formulario-busqueda">
         <label for="consulta">Qué fotos quieres ver</label>
         <div class="controles">

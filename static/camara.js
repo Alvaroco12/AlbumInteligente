@@ -74,7 +74,7 @@ capturarCamara.addEventListener("click", async () => {
     if (!respuesta.ok) throw new Error("No se pudo identificar la captura. Vuelve a intentarlo o selecciona el usuario manualmente.");
     const resultado = await respuesta.json();
     const mensajes = {
-      reconocida: `Persona reconocida: ${resultado.nombre}. Puedes seleccionarla en Usuario activo.`,
+      reconocida: resultado.nombre,
       sin_cara: "No se detectó una cara. Vuelve a intentarlo con buena luz.",
       varias_caras: "Aparecen varias caras. Debe haber una sola persona delante de la cámara.",
       sin_referencias: "No hay referencias confirmadas compatibles. Identifica primero a las personas del álbum.",
@@ -96,5 +96,19 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && !panelCamara.hidden) {
     detenerCamara();
     mensajeCamara.textContent = "Cámara cerrada al salir de la pestaña.";
+  }
+});
+
+const menuUsuario = document.getElementById("menu-usuario");
+menuUsuario.addEventListener("toggle", () => {
+  if (!menuUsuario.open) detenerCamara();
+});
+document.addEventListener("click", evento => {
+  if (!menuUsuario.contains(evento.target)) menuUsuario.open = false;
+});
+document.addEventListener("keydown", evento => {
+  if (evento.key === "Escape" && menuUsuario.open) {
+    menuUsuario.open = false;
+    document.getElementById("circulo-usuario").focus();
   }
 });

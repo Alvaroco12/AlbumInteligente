@@ -82,7 +82,17 @@ footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid #b8c2b5; col
 .nombre-foto { display: block; font-size: .85rem; margin-top: 8px; overflow-wrap: anywhere; }
 .personas-foto, .origen-asignacion { font-size: .85rem; color: #4b584b; }
 .origen-asignacion { margin: 4px 0; }
-.usuario-busqueda { margin: 20px 0 24px; }
+header { position: relative; }
+header h1 { padding-right: 64px; }
+#menu-usuario { position: absolute; top: 0; right: 0; z-index: 1; }
+#circulo-usuario { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 1px solid #36563d; border-radius: 50%; background: #36563d; color: #fff; cursor: pointer; list-style: none; }
+#circulo-usuario::-webkit-details-marker { display: none; }
+#circulo-usuario:active { background: #233d29; }
+#menu-usuario[open] > summary { background: #233d29; }
+.panel-usuario { position: absolute; top: 60px; right: 0; width: min(480px, calc(100vw - 40px)); max-height: calc(100dvh - 120px); overflow-y: auto; padding: 20px; border: 1px solid #b8c2b5; border-radius: 8px; background: #f7f8f5; }
+.panel-usuario .controles { align-items: stretch; flex-direction: column; }
+.panel-usuario #usuario-activo { width: 100%; }
+.panel-usuario p:last-child { margin-bottom: 0; }
 #usuario-activo, #consulta { min-height: 44px; padding: 10px 12px; border: 1px solid #6b796b; border-radius: 6px; background: #fff; color: #242824; font: inherit; max-width: 100%; }
 #consulta { flex: 1; min-width: 0; }
 #usuario-activo { width: min(100%, 360px); }
@@ -91,6 +101,7 @@ footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid #b8c2b5; col
 .secundario { color: #36563d; background: transparent; }
 .cara a { color: #36563d; font-size: .9rem; display: inline-block; padding: 8px 0; text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) {
+  #circulo-usuario:hover { background: #294630; }
   button:hover:not(:disabled) { background: #294630; }
   .secundario:hover:not(:disabled) { background: #e8ece5; }
   .quitar-nombre:hover:not(:disabled) { background: #f5dedb; }
