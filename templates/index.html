@@ -12,6 +12,10 @@
     <header>
       <h1>Álbum Inteligente</h1>
       <p>Un álbum compartido para encontrar fotos por las personas que aparecen.</p>
+      <nav class="atajos" aria-label="Secciones del álbum">
+        <a href="#titulo-album">Ver álbum</a>
+        <a href="#titulo-caras">Personas</a>
+      </nav>
     </header>
 
     <section aria-labelledby="titulo-importar">
@@ -37,8 +41,16 @@
       <div id="galeria" class="galeria"></div>
     </section>
 
+    <section aria-labelledby="titulo-caras">
+      <h2 id="titulo-caras">Personas</h2>
+      <p>Pulsa una persona para desplegar sus fotos. En los grupos sin nombre, escribe quién es y guarda. Puedes revisar las caras y desmarcar las que no correspondan.</p>
+      <p id="sin-caras">Todavía no hay caras detectadas para revisar.</p>
+      <div id="grupos-caras"></div>
+      <p id="mensaje-personas" role="status" aria-live="polite"></p>
+    </section>
+
     <footer>
-      <p>Disponible: importación, galería y detección de caras. Pendiente: agrupación revisable, nombres, búsqueda, cámara y voz.</p>
+      <p>Disponible: importación, galería, detección de caras y revisión de personas. Pendiente: búsqueda, cámara y voz.</p>
     </footer>
     <noscript><p>Activa JavaScript para importar fotos y consultar la galería.</p></noscript>
   </main>
@@ -48,10 +60,51 @@
       <a target="_blank" rel="noopener" class="enlace-foto"></a>
       <h3></h3>
       <p class="estado"></p>
+      <p class="personas-foto" hidden></p>
       <p class="error" hidden></p>
       <button type="button" class="reintentar" hidden>Reintentar análisis</button>
       <button type="button" class="eliminar">Eliminar</button>
     </article>
+  </template>
+
+  <template id="plantilla-grupo">
+    <details class="album-persona">
+      <summary class="portada-persona"><span class="nombre-album"></span></summary>
+      <div class="contenido-album">
+        <p class="tipo-grupo"></p>
+        <form class="formulario-nombre">
+          <label>Nombre de la persona</label>
+          <div class="controles">
+            <input class="nombre-persona" type="text" maxlength="80" autocomplete="off" required placeholder="Escribe un nombre">
+            <button type="submit" class="guardar-nombre">Guardar</button>
+          </div>
+          <p class="seleccion-caras" role="status" aria-live="polite"></p>
+        </form>
+        <details class="revision-caras">
+          <summary>Revisar caras</summary>
+          <p>Desmarca las caras que no pertenezcan a esta persona antes de guardar el nombre.</p>
+          <button type="button" class="seleccionar-grupo">Desmarcar todas</button>
+          <div class="recortes"></div>
+          <button type="button" class="quitar-nombre" hidden>Quitar nombre de las seleccionadas</button>
+        </details>
+        <div class="fotos-persona galeria"></div>
+      </div>
+    </details>
+  </template>
+
+  <template id="plantilla-foto-persona">
+    <figure class="foto-album">
+      <a target="_blank" rel="noopener" class="enlace-foto"></a>
+      <figcaption></figcaption>
+    </figure>
+  </template>
+
+  <template id="plantilla-cara">
+    <div class="cara">
+      <label><input type="checkbox" name="cara"><span class="nombre-foto"></span></label>
+      <p class="origen-asignacion"></p>
+      <a target="_blank" rel="noopener">Ver foto</a>
+    </div>
   </template>
 </body>
 </html>

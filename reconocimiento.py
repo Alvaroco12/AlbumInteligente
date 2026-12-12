@@ -9,6 +9,10 @@ from PIL import Image, ImageOps
 RUTA_MODELO = Path(__file__).resolve().parent / "data/modelos/facenet-vggface2.pt"
 URL_MODELO = "https://github.com/timesler/facenet-pytorch/releases/download/v2.2.9/20180402-114759-vggface2.pt"
 MODELO_VERSION = "facenet-vggface2-2.6.0"
+CONFIANZA_MINIMA = 0.99
+UMBRAL_AGRUPACION = 0.9
+UMBRAL_RECONOCIMIENTO = 0.8
+MARGEN_RECONOCIMIENTO = 0.15
 
 detector = None
 modelo = None
@@ -46,6 +50,11 @@ def extraer_caras(imagen): #recibe una imagen y devuelve la información de las 
         cajas, probabilidades = detector.detect(imagen)
         if cajas is None:
             return []
+        validas = probabilidades >= CONFIANZA_MINIMA
+        cajas = cajas[validas]
+        probabilidades = probabilidades[validas]
+        if len(cajas) == 0:
+            return []
         recortes = detector.extract(imagen, cajas, save_path=None)
         vectores = modelo(recortes).numpy() #aqui se consiguen los embeddings de las caras
 
@@ -67,6 +76,48 @@ def analizar_foto(ruta):
 
 def distancia_facial(vector_a, vector_b): #compara embeddings
     return float(np.linalg.norm(vector_a - vector_b))
+
+
+def reconocer_persona(cara, referencias, umbral=UMBRAL_RECONOCIMIENTO, margen=MARGEN_RECONOCIMIENTO):
+    distancias = {}
+    for referencia in referencias:
+        if cara["modelo_version"] != referencia["modelo_version"]:
+            continue
+        persona_id = referencia["persona_id"]
+        distancia = distancia_facial(cara["embedding"], referencia["embedding"])
+        if persona_id not in distancias or distancia < distancias[persona_id]:
+            distancias[persona_id] = distancia
+
+    candidatas = sorted(distancias, key=distancias.get)
+    if not candidatas or distancias[candidatas[0]] > umbral:
+        return None
+    if len(candidatas) > 1:
+        diferencia = distancias[candidatas[1]] - distancias[candidatas[0]]
+        if diferencia < margen:
+            return None
+    return candidatas[0]
+
+
+def agrupar_caras(caras, umbral=UMBRAL_AGRUPACION):
+    grupos = []
+    for cara in caras:
+        grupo_elegido = None
+        for grupo in grupos:
+            coinciden = True
+            for otra in grupo:
+                if (cara["foto_id"] == otra["foto_id"]
+                        or cara["modelo_version"] != otra["modelo_version"]
+                        or distancia_facial(cara["embedding"], otra["embedding"]) > umbral):
+                    coinciden = False
+                    break
+            if coinciden:
+                grupo_elegido = grupo
+                break
+        if grupo_elegido is None:
+            grupos.append([cara])
+        else:
+            grupo_elegido.append(cara)
+    return grupos
 
 
 if __name__ == "__main__":

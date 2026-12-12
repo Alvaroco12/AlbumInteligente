@@ -6,13 +6,14 @@ from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+import numpy as np
+from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from reconocimiento import analizar_foto
+from reconocimiento import agrupar_caras, analizar_foto, reconocer_persona
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -57,12 +58,18 @@ def inicializar_db(ruta=None):
                 x2 REAL NOT NULL CHECK (x2 > x1),
                 y2 REAL NOT NULL CHECK (y2 > y1),
                 embedding BLOB NOT NULL,
-                modelo_version TEXT NOT NULL
+                modelo_version TEXT NOT NULL,
+                confirmada INTEGER NOT NULL DEFAULT 0 CHECK (confirmada IN (0, 1))
             );
 
             CREATE INDEX IF NOT EXISTS caras_foto ON caras(foto_id);
             CREATE INDEX IF NOT EXISTS caras_persona ON caras(persona_id);
         """)
+        columnas = conexion.execute("PRAGMA table_info(caras)").fetchall()
+        if "confirmada" not in [columna["name"] for columna in columnas]:
+            with conexion:
+                conexion.execute("ALTER TABLE caras ADD COLUMN confirmada INTEGER NOT NULL DEFAULT 0 CHECK (confirmada IN (0, 1))")
+                conexion.execute("UPDATE caras SET confirmada=1 WHERE persona_id IS NOT NULL")
 
 
 @asynccontextmanager
@@ -110,13 +117,26 @@ def procesar_foto(foto_id):
                 if cambio.rowcount == 0:
                     return
                 conexion.execute("DELETE FROM caras WHERE foto_id=?", (foto_id,))
-                for cara in caras:
+                filas = conexion.execute("""
+                    SELECT persona_id, embedding, modelo_version FROM caras
+                    WHERE persona_id IS NOT NULL AND confirmada=1
+                """).fetchall()
+                referencias = []
+                for fila in filas:
+                    referencia = dict(fila)
+                    referencia["embedding"] = np.frombuffer(referencia["embedding"], dtype=np.float32)
+                    referencias.append(referencia)
+                asignaciones = [reconocer_persona(cara, referencias) for cara in caras]
+                for i, cara in enumerate(caras):
+                    persona_id = asignaciones[i]
+                    if persona_id is not None and asignaciones.count(persona_id) > 1:
+                        persona_id = None
                     x1, y1, x2, y2 = cara["bbox"]
                     conexion.execute(
                         """INSERT INTO caras
-                           (id, foto_id, x1, y1, x2, y2, embedding, modelo_version)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                        (str(uuid4()), foto_id, x1, y1, x2, y2,
+                           (id, foto_id, persona_id, x1, y1, x2, y2, embedding, modelo_version)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (str(uuid4()), foto_id, persona_id, x1, y1, x2, y2,
                          cara["embedding"].tobytes(), cara["modelo_version"]),
                     )
         except Exception as error:
@@ -132,11 +152,21 @@ def listar_fotos():
     with closing(conectar_db()) as conexion:
         fotos = conexion.execute("""
             SELECT fotos.id, fotos.nombre_original, fotos.estado_analisis,
-                   fotos.error_analisis, COUNT(caras.id) AS numero_caras
+                   fotos.error_analisis, COUNT(caras.id) AS numero_caras,
+                   COUNT(caras.id)-COUNT(caras.persona_id) AS caras_sin_nombre
             FROM fotos LEFT JOIN caras ON fotos.id=caras.foto_id
             GROUP BY fotos.id ORDER BY fotos.rowid DESC
         """).fetchall()
-    return [dict(foto) for foto in fotos]
+        personas = conexion.execute("""
+            SELECT DISTINCT caras.foto_id, personas.id, personas.nombre FROM caras
+            JOIN personas ON personas.id=caras.persona_id ORDER BY personas.nombre
+        """).fetchall()
+    resultado = []
+    for fila in fotos:
+        foto = dict(fila)
+        foto["personas"] = [persona["nombre"] for persona in personas if persona["foto_id"] == foto["id"]]
+        resultado.append(foto)
+    return resultado
 
 
 @app.post("/api/importar")
@@ -243,3 +273,103 @@ def reintentar_analisis(foto_id: str):
             conexion.execute("UPDATE fotos SET estado_analisis='pendiente', error_analisis=NULL WHERE id=?", (foto_id,))
     cola_analisis.submit(procesar_foto, foto_id)
     return {"estado_analisis": "pendiente"}
+
+
+@app.get("/api/personas")
+def listar_personas():
+    with closing(conectar_db()) as conexion:
+        personas = conexion.execute("SELECT id, nombre FROM personas ORDER BY nombre").fetchall()
+    return [dict(persona) for persona in personas]
+
+
+@app.get("/api/grupos")
+def listar_grupos():
+    with closing(conectar_db()) as conexion:
+        filas = conexion.execute("""
+            SELECT caras.*, fotos.nombre_original, personas.nombre
+            FROM caras JOIN fotos ON fotos.id=caras.foto_id
+            LEFT JOIN personas ON personas.id=caras.persona_id
+            ORDER BY caras.rowid
+        """).fetchall()
+    sin_nombre = []
+    confirmados = {}
+    for fila in filas:
+        cara = dict(fila)
+        cara["embedding"] = np.frombuffer(cara["embedding"], dtype=np.float32)
+        if cara["persona_id"] is None:
+            sin_nombre.append(cara)
+        else:
+            persona_id = cara["persona_id"]
+            if persona_id not in confirmados:
+                confirmados[persona_id] = {"persona_id": persona_id, "nombre": cara["nombre"], "caras": []}
+            confirmados[persona_id]["caras"].append(cara)
+    propuestas = []
+    for grupo in agrupar_caras(sin_nombre):
+        propuestas.append({"persona_id": None, "nombre": None, "caras": grupo})
+    grupos = propuestas + list(confirmados.values())
+    for grupo in grupos:
+        for cara in grupo["caras"]:
+            del cara["embedding"]
+    return grupos
+
+
+@app.get("/api/caras/{cara_id}/imagen")
+def ver_cara(cara_id: str):
+    with closing(conectar_db()) as conexion:
+        cara = conexion.execute("""
+            SELECT caras.*, fotos.ruta FROM caras
+            JOIN fotos ON fotos.id=caras.foto_id WHERE caras.id=?
+        """, (cara_id,)).fetchone()
+    if cara is None:
+        raise HTTPException(404, "No se encuentra la cara.")
+    try:
+        with Image.open(DATA_DIR / cara["ruta"]) as original:
+            imagen = ImageOps.exif_transpose(original).convert("RGB")
+            x1 = max(0, int(cara["x1"]))
+            y1 = max(0, int(cara["y1"]))
+            x2 = min(imagen.width, int(cara["x2"]))
+            y2 = min(imagen.height, int(cara["y2"]))
+            if x2 <= x1 or y2 <= y1:
+                raise HTTPException(400, "El recorte de la cara no es válido.")
+            recorte = imagen.crop((x1, y1, x2, y2))
+            recorte.thumbnail((160, 160))
+            salida = BytesIO()
+            recorte.save(salida, format="JPEG")
+    except OSError:
+        raise HTTPException(404, "No se puede abrir la foto de esta cara.")
+    return Response(content=salida.getvalue(), media_type="image/jpeg")
+
+
+@app.post("/api/caras/asignar")
+def asignar_caras(datos: dict = Body(...)):
+    cara_ids = datos.get("cara_ids", [])
+    persona_id = datos.get("persona_id")
+    nombre = datos.get("nombre", "")
+    if not isinstance(cara_ids, list) or not cara_ids or not all(isinstance(id, str) for id in cara_ids):
+        raise HTTPException(400, "Selecciona al menos una cara.")
+    if not isinstance(nombre, str) or len(nombre.strip()) > 80:
+        raise HTTPException(400, "El nombre debe tener como máximo 80 caracteres.")
+    nombre = nombre.strip()
+    if "nombre" in datos and not nombre:
+        raise HTTPException(400, "Escribe el nombre de la persona.")
+    if persona_id is not None and not isinstance(persona_id, str):
+        raise HTTPException(400, "La persona seleccionada no es válida.")
+    if persona_id is not None and nombre:
+        raise HTTPException(400, "Elige una persona existente o escribe un nombre nuevo.")
+    with closing(conectar_db()) as conexion:
+        with conexion:
+            for cara_id in cara_ids:
+                cara = conexion.execute("SELECT id FROM caras WHERE id=?", (cara_id,)).fetchone()
+                if cara is None:
+                    raise HTTPException(404, "Una cara ya no está en el álbum. Actualiza la página.")
+            if persona_id is not None:
+                persona = conexion.execute("SELECT id FROM personas WHERE id=?", (persona_id,)).fetchone()
+                if persona is None:
+                    raise HTTPException(404, "No se encuentra la persona seleccionada.")
+            elif nombre:
+                persona_id = str(uuid4())
+                conexion.execute("INSERT INTO personas (id, nombre) VALUES (?, ?)", (persona_id, nombre))
+            for cara_id in cara_ids:
+                confirmada = 1 if persona_id is not None else 0
+                conexion.execute("UPDATE caras SET persona_id=?, confirmada=? WHERE id=?", (persona_id, confirmada, cara_id))
+    return {"persona_id": persona_id, "caras_actualizadas": len(cara_ids)}

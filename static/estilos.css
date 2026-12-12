@@ -49,9 +49,44 @@ button:active:not(:disabled) { background: #233d29; }
 footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid #b8c2b5; color: #4b584b; font-size: .9rem; }
 ::selection { color: #fff; background: #36563d; }
 [hidden] { display: none !important; }
-
+.atajos { display: flex; gap: 24px; flex-wrap: wrap; }
+.atajos a { color: #36563d; padding: 8px 0; text-underline-offset: 3px; }
+.album-persona { border-bottom: 1px solid #b8c2b5; }
+.portada-persona { display: flex; align-items: center; gap: 20px; padding: 16px 4px; cursor: pointer; list-style: none; }
+.portada-persona::-webkit-details-marker { display: none; }
+.portada-persona::after { content: ""; width: 8px; height: 8px; border-right: 2px solid #36563d; border-bottom: 2px solid #36563d; transform: rotate(45deg); margin: 0 12px 0 auto; flex-shrink: 0; }
+.album-persona[open] > .portada-persona::after { transform: rotate(225deg); }
+.portada-persona img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; flex-shrink: 0; background: #e8ece5; }
+.nombre-album { font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; }
+.contenido-album { padding: 0 4px 28px; }
+.tipo-grupo { color: #4b584b; }
+.formulario-nombre { margin: 20px 0; }
+.nombre-persona { width: min(100%, 360px); min-height: 44px; padding: 10px 12px; border: 1px solid #6b796b; border-radius: 6px; background: #fff; color: #242824; }
+.seleccion-caras { font-size: .9rem; color: #4b584b; }
+.revision-caras { margin: 20px 0 28px; }
+.revision-caras > summary { cursor: pointer; color: #36563d; padding: 10px 0; width: fit-content; }
+.revision-caras .recortes { margin: 20px 0; }
+.quitar-nombre { background: transparent; color: #9c2921; border-color: #9c2921; }
+.foto-album { margin: 0; min-width: 0; }
+.fotos-persona { margin: 20px 0 24px; }
+.foto-album img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #e8ece5; border-radius: 6px; }
+.foto-album figcaption { margin-top: 8px; font-size: .9rem; overflow-wrap: anywhere; }
+.titulo-sin-nombre { margin: 32px 0 12px; font-size: 1.1rem; }
+.recortes { display: flex; flex-wrap: wrap; gap: 20px; }
+.cara { width: 140px; min-width: 0; }
+.cara label { font-weight: 400; cursor: pointer; position: relative; }
+.cara input { position: absolute; top: 8px; left: 8px; width: 22px; height: 22px; margin: 0; accent-color: #36563d; }
+.cara img { display: block; width: 140px; height: 140px; border-radius: 6px; object-fit: cover; background: #e8ece5; }
+.cara input:checked + img { outline: 3px solid #36563d; outline-offset: 3px; }
+.cara input:focus-visible { outline-offset: 2px; }
+.nombre-foto { display: block; font-size: .85rem; margin-top: 8px; overflow-wrap: anywhere; }
+.personas-foto, .origen-asignacion { font-size: .85rem; color: #4b584b; }
+.origen-asignacion { margin: 4px 0; }
+.cara a { color: #36563d; font-size: .9rem; display: inline-block; padding: 8px 0; text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) {
   button:hover:not(:disabled) { background: #294630; }
+  .quitar-nombre:hover:not(:disabled) { background: #f5dedb; }
+  .portada-persona:hover { background: #e8ece5; }
   .eliminar:hover:not(:disabled) { background: #f5dedb; }
   input::file-selector-button:hover { background: #e8ece5; }
   .enlace-foto:hover { outline: 2px solid #36563d; outline-offset: 3px; }

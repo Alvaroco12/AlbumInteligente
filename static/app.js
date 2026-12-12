@@ -45,6 +45,12 @@ async function cargarFotos() {
         error: "Error de análisis"
       };
       estado.textContent = textos[foto.estado_analisis];
+      const personasFoto = tarjeta.querySelector(".personas-foto");
+      if (foto.estado_analisis === "completado" && foto.numero_caras > 0) {
+        personasFoto.hidden = false;
+        personasFoto.textContent = foto.personas.length ? `Personas: ${foto.personas.join(", ")}.` : "Sin personas identificadas.";
+        if (foto.caras_sin_nombre > 0) personasFoto.textContent += ` Caras por revisar: ${foto.caras_sin_nombre}.`;
+      }
       const eliminar = tarjeta.querySelector(".eliminar");
       eliminar.setAttribute("aria-label", `Eliminar ${foto.nombre_original} del álbum`);
       eliminar.addEventListener("click", async () => {
@@ -130,5 +136,197 @@ formulario.addEventListener("submit", async (evento) => {
 
 cargarFotos();
 setInterval(() => {
-  if (!document.hidden) cargarFotos();
+  if (!document.hidden) {
+    cargarFotos();
+    cargarRevision();
+  }
 }, 2000);
+
+const gruposCaras = document.getElementById("grupos-caras");
+const mensajePersonas = document.getElementById("mensaje-personas");
+let ultimaRevision = "";
+let revisando = false;
+let guardando = false;
+let abrirPersona = null;
+
+function carasSeleccionadas(album) {
+  return Array.from(album.querySelectorAll('input[name="cara"]:checked')).map(casilla => casilla.value);
+}
+
+function actualizarSeleccion(album) {
+  const cantidad = carasSeleccionadas(album).length;
+  album.querySelector(".seleccion-caras").textContent = `${cantidad} caras seleccionadas. El nombre se aplicará a esta selección.`;
+  album.querySelector(".guardar-nombre").disabled = cantidad === 0 || guardando;
+  album.querySelector(".quitar-nombre").disabled = cantidad === 0 || guardando;
+  const total = album.querySelectorAll('input[name="cara"]').length;
+  album.querySelector(".seleccionar-grupo").textContent = cantidad === total ? "Desmarcar todas" : "Seleccionar todas";
+}
+
+async function guardarAsignacion(album, datos) {
+  if (guardando) return;
+  guardando = true;
+  actualizarSeleccion(album);
+  try {
+    const respuesta = await fetch("/api/caras/asignar", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(datos)
+    });
+    const resultado = await respuesta.json();
+    if (!respuesta.ok) throw new Error(resultado.detail || "No se pudo guardar el nombre.");
+    mensajePersonas.textContent = "Cambios guardados.";
+    abrirPersona = resultado.persona_id;
+    ultimaRevision = "";
+    guardando = false;
+    await cargarRevision();
+    await cargarFotos();
+    const abierto = gruposCaras.querySelector('.album-persona[open] .portada-persona');
+    if (abierto) abierto.focus();
+  } catch (error) {
+    mensajePersonas.textContent = error.message;
+  } finally {
+    guardando = false;
+    if (album.isConnected) actualizarSeleccion(album);
+  }
+}
+
+async function cargarRevision() {
+  if (revisando || guardando) return;
+  revisando = true;
+  try {
+    const respuestaGrupos = await fetch("/api/grupos");
+    const respuestaPersonas = await fetch("/api/personas");
+    if (!respuestaGrupos.ok || !respuestaPersonas.ok) throw new Error("No se pudieron cargar las personas.");
+    const grupos = await respuestaGrupos.json();
+    const personas = await respuestaPersonas.json();
+    const resultado = JSON.stringify([grupos, personas]);
+    if (resultado === ultimaRevision) return;
+
+    const estados = {};
+    for (const album of gruposCaras.querySelectorAll(".album-persona")) {
+      estados[album.dataset.clave] = {
+        abierto: album.open,
+        revision: album.querySelector(".revision-caras").open,
+        nombre: album.querySelector(".nombre-persona").value,
+        seleccionadas: carasSeleccionadas(album)
+      };
+    }
+    gruposCaras.replaceChildren();
+    document.getElementById("sin-caras").hidden = grupos.length !== 0;
+    const ordenados = grupos.filter(grupo => grupo.persona_id).concat(grupos.filter(grupo => !grupo.persona_id));
+    let sinNombre = 0;
+    for (const grupo of ordenados) {
+      if (!grupo.persona_id && sinNombre === 0) {
+        const titulo = document.createElement("h3");
+        titulo.textContent = "Personas sin nombre";
+        titulo.className = "titulo-sin-nombre";
+        gruposCaras.appendChild(titulo);
+      }
+      if (!grupo.persona_id) sinNombre++;
+      const titulo = grupo.persona_id ? grupo.nombre : `Persona sin nombre ${sinNombre}`;
+      const clave = grupo.persona_id || grupo.caras[0].id;
+      const anterior = estados[clave];
+      const tarjeta = document.getElementById("plantilla-grupo").content.cloneNode(true);
+      const album = tarjeta.querySelector(".album-persona");
+      album.dataset.clave = clave;
+      album.open = Boolean(anterior?.abierto || (grupo.persona_id && grupo.persona_id === abrirPersona));
+      const portada = album.querySelector(".portada-persona");
+      album.querySelector(".nombre-album").textContent = titulo;
+      const referencia = grupo.caras.find(cara => cara.confirmada) || grupo.caras[0];
+      const retrato = document.createElement("img");
+      retrato.src = `/api/caras/${referencia.id}/imagen`;
+      retrato.alt = "";
+      retrato.width = 72;
+      retrato.height = 72;
+      retrato.loading = "lazy";
+      portada.prepend(retrato);
+      album.querySelector(".tipo-grupo").textContent = grupo.persona_id
+        ? "Fotos en las que aparece esta persona. Puedes revisar y corregir sus caras."
+        : "Grupo propuesto: revisa las caras antes de ponerle nombre. Si escribes un nombre existente, se unirán a esa persona.";
+      const nombre = album.querySelector(".nombre-persona");
+      nombre.id = `nombre-${clave}`;
+      nombre.value = anterior ? anterior.nombre : (grupo.nombre || "");
+      album.querySelector(".formulario-nombre label").htmlFor = nombre.id;
+      album.querySelector(".guardar-nombre").setAttribute("aria-label", `Guardar nombre de ${titulo}`);
+      album.querySelector(".revision-caras").open = Boolean(anterior?.revision);
+      if (grupo.persona_id) {
+        album.querySelector(".contenido-album").insertBefore(
+          album.querySelector(".fotos-persona"), album.querySelector(".formulario-nombre")
+        );
+      }
+      const recortes = album.querySelector(".recortes");
+      const fotosIncluidas = [];
+      for (let j = 0; j < grupo.caras.length; j++) {
+        const cara = grupo.caras[j];
+        const elemento = document.getElementById("plantilla-cara").content.cloneNode(true);
+        const casilla = elemento.querySelector("input");
+        casilla.value = cara.id;
+        casilla.checked = anterior ? anterior.seleccionadas.includes(cara.id) : true;
+        casilla.setAttribute("aria-label", `Incluir cara ${j + 1} de ${titulo}, foto ${cara.nombre_original}`);
+        casilla.addEventListener("change", () => actualizarSeleccion(album));
+        const imagen = document.createElement("img");
+        imagen.src = `/api/caras/${cara.id}/imagen`;
+        imagen.alt = `Cara detectada en ${cara.nombre_original}`;
+        imagen.loading = "lazy";
+        elemento.querySelector("label").insertBefore(imagen, elemento.querySelector(".nombre-foto"));
+        elemento.querySelector(".nombre-foto").textContent = cara.nombre_original;
+        elemento.querySelector(".origen-asignacion").textContent = cara.persona_id
+          ? (cara.confirmada ? "Confirmada por ti" : "Asignada automáticamente")
+          : "Pendiente de revisión";
+        elemento.querySelector("a").href = `/api/fotos/${cara.foto_id}/imagen`;
+        recortes.appendChild(elemento);
+        if (!fotosIncluidas.includes(cara.foto_id)) {
+          fotosIncluidas.push(cara.foto_id);
+          const foto = document.getElementById("plantilla-foto-persona").content.cloneNode(true);
+          const enlace = foto.querySelector("a");
+          enlace.href = `/api/fotos/${cara.foto_id}/imagen`;
+          enlace.setAttribute("aria-label", `Abrir ${cara.nombre_original} en otra pestaña`);
+          const miniatura = document.createElement("img");
+          miniatura.src = `/api/fotos/${cara.foto_id}/miniatura`;
+          miniatura.alt = cara.nombre_original;
+          miniatura.loading = "lazy";
+          enlace.appendChild(miniatura);
+          foto.querySelector("figcaption").textContent = cara.nombre_original;
+          album.querySelector(".fotos-persona").appendChild(foto);
+        }
+      }
+      album.querySelector(".seleccionar-grupo").addEventListener("click", () => {
+        const casillas = recortes.querySelectorAll("input");
+        const todas = Array.from(casillas).every(casilla => casilla.checked);
+        for (const casilla of casillas) casilla.checked = !todas;
+        actualizarSeleccion(album);
+      });
+      album.querySelector(".formulario-nombre").addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        const texto = nombre.value.trim();
+        if (!texto) {
+          mensajePersonas.textContent = "Escribe el nombre de la persona.";
+          nombre.focus();
+          return;
+        }
+        const datos = {cara_ids: carasSeleccionadas(album)};
+        const existentes = personas.filter(persona => persona.nombre.localeCompare(texto, "es", {sensitivity: "base"}) === 0);
+        if (grupo.persona_id && texto === grupo.nombre) datos.persona_id = grupo.persona_id;
+        else if (existentes.length === 1) datos.persona_id = existentes[0].id;
+        else if (existentes.length > 1) {
+          mensajePersonas.textContent = "Hay varias personas con ese nombre. Usa un nombre que permita distinguirlas.";
+          return;
+        } else datos.nombre = texto;
+        guardarAsignacion(album, datos);
+      });
+      const quitar = album.querySelector(".quitar-nombre");
+      quitar.hidden = !grupo.persona_id;
+      quitar.addEventListener("click", () => guardarAsignacion(album, {cara_ids: carasSeleccionadas(album), persona_id: null}));
+      actualizarSeleccion(album);
+      gruposCaras.appendChild(tarjeta);
+    }
+    abrirPersona = null;
+    ultimaRevision = resultado;
+  } catch (error) {
+    mensajePersonas.textContent = error.message;
+  } finally {
+    revisando = false;
+  }
+}
+
+cargarRevision();
