@@ -385,7 +385,7 @@ function establecerUsuarioActivo(personaId) {
 
 function resolverPersona(nombre) {
   const texto = normalizarTexto(nombre);
-  if (["yo", "mi", "mis fotos", "fotos mias"].includes(texto)) {
+  if (["yo", "mis fotos", "fotos mias"].includes(texto)) {
     const activa = personasDisponibles.find(persona => persona.id === usuarioActivo);
     if (!activa) throw new Error("Selecciona primero el usuario activo para buscar «yo».");
     return activa;
@@ -402,6 +402,7 @@ function resolverPersona(nombre) {
 
 function interpretarBusqueda(texto) {
   let frase = normalizarTexto(texto);
+  if (frase === "fotos donde salga yo") frase = "yo";
   for (const inicio of ["muestrame fotos de ", "muestra fotos de ", "busca fotos de ", "ver fotos de ", "fotos de "]) {
     if (frase.startsWith(inicio)) {
       frase = frase.slice(inicio.length);
