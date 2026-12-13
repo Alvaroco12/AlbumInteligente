@@ -38,9 +38,14 @@ def transcribir(audio, fs):
     return " ".join(texto.replace("|", " ").split())
 
 
-if __name__ == "__main__":
-    with wave.open(sys.argv[1], "rb") as wav:
+def transcribir_archivo(archivo):
+    with wave.open(archivo, "rb") as wav:
         fs = wav.getframerate()
         audio = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2")
     audio = audio.astype(np.float32) / 32768
-    print(transcribir(audio, fs))
+    return {"texto": transcribir(audio, fs)}
+
+
+if __name__ == "__main__":
+    with open(sys.argv[1], "rb") as archivo:
+        print(transcribir_archivo(archivo)["texto"])

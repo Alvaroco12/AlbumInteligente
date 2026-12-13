@@ -14,6 +14,7 @@ from fastapi.templating import Jinja2Templates
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 import camara
+import voz
 from reconocimiento import agrupar_caras, analizar_foto, reconocer_persona
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -107,6 +108,11 @@ def inicio(request: Request):
 @app.post("/api/camara/identificar")
 def identificar_captura(archivo: UploadFile = File(...)):
     return camara.identificar_captura(archivo, conectar_db, cola_analisis)
+
+
+@app.post("/api/voz/transcribir")
+def transcribir_peticion(archivo: UploadFile = File(...)):
+    return voz.transcribir_archivo(archivo.file)
 
 
 def procesar_foto(foto_id):
