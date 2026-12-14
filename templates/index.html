@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('static', path='/estilos.css') }}">
   <script src="{{ url_for('static', path='/app.js') }}" defer></script>
   <script src="{{ url_for('static', path='/camara.js') }}" defer></script>
+  <script src="{{ url_for('static', path='/voz.js') }}" defer></script>
 </head>
 <body>
   <main>
@@ -67,10 +68,12 @@
         <div class="controles">
           <input id="consulta" type="text" autocomplete="off" required placeholder="Por ejemplo: yo con Nicolás" aria-describedby="ayuda-busqueda">
           <button type="submit" id="boton-buscar">Buscar</button>
+          <button type="button" id="grabar-voz" class="secundario" aria-pressed="false">Grabar</button>
           <button type="button" id="limpiar-busqueda" class="secundario">Limpiar búsqueda</button>
         </div>
         <p id="ayuda-busqueda">Puedes escribir un nombre, «yo», «yo con Nicolás» o «solo yo». «Solo» excluye fotos con cualquier otra cara detectada, aunque no tenga nombre.</p>
       </form>
+      <p id="mensaje-voz" role="status"></p>
       <p id="mensaje-busqueda" role="status" aria-live="polite"></p>
       <div id="resultados-busqueda" class="galeria"></div>
     </section>

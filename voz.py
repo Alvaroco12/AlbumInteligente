@@ -1,8 +1,5 @@
-import sys
-import wave
 from pathlib import Path
 
-import numpy as np
 import torch
 import torchaudio
 
@@ -26,7 +23,7 @@ def transcribir(audio, fs):
         modelo = bundle.get_model(dl_kwargs={
             "model_dir": str(RUTA_MODELO.parent), "weights_only": True,
         }).cpu()
-    entrada = torch.from_numpy(np.asarray(audio, dtype=np.float32)).unsqueeze(0)
+    entrada = torch.tensor(audio, dtype=torch.float32).unsqueeze(0)
     if fs != bundle.sample_rate:
         entrada = torchaudio.functional.resample(entrada, fs, bundle.sample_rate)
     with torch.inference_mode():
@@ -36,16 +33,3 @@ def transcribir(audio, fs):
     etiquetas = bundle.get_labels()
     texto = "".join(etiquetas[i] for i in indices if i != 0)
     return " ".join(texto.replace("|", " ").split())
-
-
-def transcribir_archivo(archivo):
-    with wave.open(archivo, "rb") as wav:
-        fs = wav.getframerate()
-        audio = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2")
-    audio = audio.astype(np.float32) / 32768
-    return {"texto": transcribir(audio, fs)}
-
-
-if __name__ == "__main__":
-    with open(sys.argv[1], "rb") as archivo:
-        print(transcribir_archivo(archivo)["texto"])

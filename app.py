@@ -111,8 +111,8 @@ def identificar_captura(archivo: UploadFile = File(...)):
 
 
 @app.post("/api/voz/transcribir")
-def transcribir_peticion(archivo: UploadFile = File(...)):
-    return voz.transcribir_archivo(archivo.file)
+def transcribir_peticion(datos: dict = Body(...)):
+    return {"texto": voz.transcribir(datos["audio"], datos["fs"])}
 
 
 def procesar_foto(foto_id):
