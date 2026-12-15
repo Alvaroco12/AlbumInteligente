@@ -15,4 +15,4 @@ Instala las dependencias con `python -m pip install -r requirements.txt` y arran
 python -m uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
-Abre http://127.0.0.1:8000. Los modelos locales se guardan en `data/modelos/`; los datos de `data/` no se suben a Git.
+Abre http://127.0.0.1:8000. En el primer arranque, el servidor descarga automáticamente los modelos de caras y voz en `data/modelos/`; hace falta conexión a Internet. Después reutiliza esos archivos y no vuelve a descargarlos. Fotos, base de datos y modelos quedan en `data/`, carpeta excluida de Git.

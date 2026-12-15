@@ -15,7 +15,12 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 import camara
 import voz
-from reconocimiento import agrupar_caras, analizar_foto, reconocer_persona
+from reconocimiento import (
+    agrupar_caras,
+    analizar_foto,
+    preparar_modelo as preparar_modelo_facial,
+    reconocer_persona,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -77,6 +82,8 @@ def inicializar_db(ruta=None):
 @asynccontextmanager
 async def lifespan(app):
     global cola_analisis
+    preparar_modelo_facial()
+    voz.preparar_modelo()
     inicializar_db()
     (DATA_DIR / "fotos").mkdir(parents=True, exist_ok=True)
     (DATA_DIR / "miniaturas").mkdir(parents=True, exist_ok=True)
