@@ -9,6 +9,8 @@ Aplicación web local para importar fotos, detectar y agrupar caras, asignarles 
 
 ## Ejecutar
 
+Usa **Python 3.12** (comprobado con Python 3.12.6).
+
 Instala las dependencias con `python -m pip install -r requirements.txt` y arranca con:
 
 ```sh
